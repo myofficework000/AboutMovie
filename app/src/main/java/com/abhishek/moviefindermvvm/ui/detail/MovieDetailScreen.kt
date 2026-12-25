@@ -1,5 +1,8 @@
 package com.abhishek.moviefindermvvm.ui.detail
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,11 +36,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.abhishek.moviefindermvvm.R
 import com.abhishek.moviefindermvvm.domain.model.MovieDetails
 import com.abhishek.moviefindermvvm.feature.detail.DetailIntent
 import com.abhishek.moviefindermvvm.feature.detail.DetailUiState
@@ -51,7 +58,40 @@ fun MovieDetailRoute(onBack: () -> Unit, viewModel: DetailViewModel = hiltViewMo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MovieDetailScreen(state: DetailUiState, onIntent: (DetailIntent) -> Unit, onBack: () -> Unit) {
-    Scaffold(topBar = { TopAppBar(title = { Text(state.movie?.title ?: "Movie details") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } }, actions = { IconButton(onClick = { onIntent(DetailIntent.FavoriteToggled) }) { Icon(if (state.isFavorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, "Toggle favorite") } }) }) { padding ->
+    val context = LocalContext.current
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(state.movie?.title ?: "Movie details") },
+            navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") } },
+            actions = {
+                state.movie?.let { movie ->
+                    val chooserTitle = stringResource(R.string.share_movie_chooser)
+                    val unavailableMessage = stringResource(R.string.share_movie_unavailable)
+                    IconButton(onClick = {
+                        val title = listOf(movie.title, movie.year.takeUnless { it.isBlank() || it == "N/A" })
+                            .filterNotNull().joinToString(" ")
+                        val imdbLink = movie.id.takeIf { it.matches(Regex("tt[0-9]+")) }
+                            ?.let { "https://www.imdb.com/title/$it/" }
+                        val message = listOfNotNull(title, imdbLink).joinToString("\n")
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, message)
+                        }
+                        try {
+                            context.startActivity(Intent.createChooser(intent, chooserTitle))
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(context, unavailableMessage, Toast.LENGTH_SHORT).show()
+                        }
+                    }) {
+                        Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.share_movie))
+                    }
+                }
+                IconButton(onClick = { onIntent(DetailIntent.FavoriteToggled) }) {
+                    Icon(if (state.isFavorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, "Toggle favorite")
+                }
+            }
+        )
+    }) { padding ->
         when {
             state.isLoading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             state.movie != null -> Details(state.movie, Modifier.padding(padding))

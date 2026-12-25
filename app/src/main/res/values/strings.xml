@@ -5,4 +5,7 @@
     <string name="attribution">powered by IMDB</string>
     <string name="developer">developed by Abhishek Pathak</string>
 
+    <string name="share_movie">Share movie</string>
+    <string name="share_movie_chooser">Share movie with</string>
+    <string name="share_movie_unavailable">No app available to share this movie</string>
 </resources>
