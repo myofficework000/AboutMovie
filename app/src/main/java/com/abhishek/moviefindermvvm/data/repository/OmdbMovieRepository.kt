@@ -8,6 +8,7 @@ import com.abhishek.moviefindermvvm.data.remote.OmdbApi
 import com.abhishek.moviefindermvvm.domain.model.Movie
 import com.abhishek.moviefindermvvm.domain.model.MovieDetails
 import com.abhishek.moviefindermvvm.domain.model.MoviePage
+import com.abhishek.moviefindermvvm.domain.model.SearchType
 import com.abhishek.moviefindermvvm.domain.repository.MovieRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -17,9 +18,9 @@ import javax.inject.Inject
 class OmdbMovieRepository @Inject constructor(
     private val api: OmdbApi,
 ) : MovieRepository {
-    override fun searchMovies(query: String, page: Int): Flow<Resource<MoviePage>> = flow {
+    override fun searchMovies(query: String, page: Int, type: SearchType): Flow<Resource<MoviePage>> = flow {
         emit(Resource.Loading)
-        val response = api.searchMovies(query = query, page = page, apiKey = BuildConfig.OMDB_API_KEY)
+        val response = api.searchMovies(query = query, page = page, type = type.apiValue, apiKey = BuildConfig.OMDB_API_KEY)
         if (response.response == "True") {
             emit(Resource.Success(MoviePage(response.search.orEmpty().map(MovieDto::toMovie), response.totalResults?.toIntOrNull() ?: 0)))
         } else {

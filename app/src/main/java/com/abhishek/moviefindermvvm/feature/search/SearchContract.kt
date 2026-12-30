@@ -1,9 +1,11 @@
 package com.abhishek.moviefindermvvm.feature.search
 
 import com.abhishek.moviefindermvvm.domain.model.Movie
+import com.abhishek.moviefindermvvm.domain.model.SearchType
 
 data class SearchUiState(
     val query: String = "Batman",
+    val type: SearchType = SearchType.MOVIE,
     val movies: List<Movie> = emptyList(),
     val favoriteIds: Set<String> = emptySet(),
     val isLoading: Boolean = false,
@@ -14,6 +16,7 @@ data class SearchUiState(
 
 sealed interface SearchIntent {
     data class QueryChanged(val query: String) : SearchIntent
+    data class TypeChanged(val type: SearchType) : SearchIntent
     data object SubmitSearch : SearchIntent
     data object LoadNextPage : SearchIntent
     data class MovieSelected(val imdbId: String) : SearchIntent

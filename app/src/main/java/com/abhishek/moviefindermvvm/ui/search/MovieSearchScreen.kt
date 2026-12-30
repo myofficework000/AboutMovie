@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,13 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.abhishek.moviefindermvvm.R
 import com.abhishek.moviefindermvvm.domain.model.Movie
+import com.abhishek.moviefindermvvm.domain.model.SearchType
 import com.abhishek.moviefindermvvm.feature.search.SearchEffect
 import com.abhishek.moviefindermvvm.feature.search.SearchIntent
 import com.abhishek.moviefindermvvm.feature.search.SearchUiState
@@ -92,6 +96,15 @@ private fun MovieSearchScreen(
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 trailingIcon = { IconButton(onClick = { onIntent(SearchIntent.SubmitSearch) }) { Icon(Icons.Outlined.Search, "Search") } },
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SearchType.entries.forEach { type ->
+                    FilterChip(
+                        selected = state.type == type,
+                        onClick = { onIntent(SearchIntent.TypeChanged(type)) },
+                        label = { Text(stringResource(if (type == SearchType.MOVIE) R.string.search_type_movies else R.string.search_type_series)) },
+                    )
+                }
+            }
             LazyRow(contentPadding = PaddingValues(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("Batman", "Dune", "Spider-Man", "Inception")) { suggestion ->
                     AssistChip(onClick = { onIntent(SearchIntent.QueryChanged(suggestion)); onIntent(SearchIntent.SubmitSearch) }, label = { Text(suggestion) })
@@ -116,8 +129,8 @@ private fun MovieList(state: SearchUiState, onIntent: (SearchIntent) -> Unit, mo
         item {
             when {
                 state.isLoadingMore -> Loading(Modifier.fillMaxWidth().padding(20.dp))
-                state.canLoadMore -> Button(onClick = { onIntent(SearchIntent.LoadNextPage) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text("Load more movies") }
                 state.error != null -> Button(onClick = { onIntent(SearchIntent.Retry) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text("Try again") }
+                state.canLoadMore -> Button(onClick = { onIntent(SearchIntent.LoadNextPage) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text("Load more") }
             }
         }
     }

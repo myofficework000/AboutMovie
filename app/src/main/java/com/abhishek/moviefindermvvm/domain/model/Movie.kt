@@ -1,5 +1,7 @@
 package com.abhishek.moviefindermvvm.domain.model
 
+enum class SearchType(val apiValue: String) { MOVIE("movie"), SERIES("series") }
+
 data class Movie(
     val id: String,
     val title: String,

@@ -3,6 +3,7 @@ package com.abhishek.moviefindermvvm.feature.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhishek.moviefindermvvm.core.common.Resource
+import com.abhishek.moviefindermvvm.domain.model.SearchType
 import com.abhishek.moviefindermvvm.domain.repository.FavoritesRepository
 import com.abhishek.moviefindermvvm.domain.repository.MovieRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +26,8 @@ class SearchViewModel @Inject constructor(
     val state = _state.asStateFlow()
     private val _effects = MutableSharedFlow<SearchEffect>()
     val effects = _effects.asSharedFlow()
+    private var activeQuery = ""
+    private var activeType = SearchType.MOVIE
     private var page = 1
     private var totalResults = 0
     private var searchJob: Job? = null
@@ -39,24 +42,36 @@ class SearchViewModel @Inject constructor(
     fun accept(intent: SearchIntent) {
         when (intent) {
         is SearchIntent.QueryChanged -> _state.update { it.copy(query = intent.query, error = null) }
+        is SearchIntent.TypeChanged -> {
+            if (_state.value.type != intent.type) {
+                _state.update { it.copy(type = intent.type) }
+                if (_state.value.query.trim().length >= 2) search(reset = true)
+                else {
+                    searchJob?.cancel()
+                    _state.update { it.copy(movies = emptyList(), isLoading = false, isLoadingMore = false, canLoadMore = false, error = null) }
+                }
+            }
+        }
         SearchIntent.SubmitSearch -> search(reset = true)
         SearchIntent.LoadNextPage -> {
             if (_state.value.canLoadMore && !_state.value.isLoadingMore) search(reset = false)
         }
         is SearchIntent.MovieSelected -> viewModelScope.launch { _effects.emit(SearchEffect.OpenMovie(intent.imdbId)) }
         is SearchIntent.FavoriteToggled -> viewModelScope.launch { favoritesRepository.toggle(intent.imdbId) }
-        SearchIntent.Retry -> search(reset = page == 1)
+        SearchIntent.Retry -> search(reset = _state.value.movies.isEmpty())
         }
     }
 
     private fun search(reset: Boolean) {
-        val query = _state.value.query.trim()
+        val query = if (reset) _state.value.query.trim() else activeQuery
         if (query.length < 2) {
             viewModelScope.launch { _effects.emit(SearchEffect.Message("Enter at least two characters.")) }
             return
         }
         searchJob?.cancel()
         if (reset) {
+            activeQuery = query
+            activeType = _state.value.type
             page = 1
             totalResults = 0
             _state.update { it.copy(isLoading = true, isLoadingMore = false, movies = emptyList(), canLoadMore = false, error = null) }
@@ -65,7 +80,7 @@ class SearchViewModel @Inject constructor(
             _state.update { it.copy(isLoadingMore = true, error = null) }
         }
         searchJob = viewModelScope.launch {
-            movieRepository.searchMovies(query, page).collectLatest { result ->
+            movieRepository.searchMovies(query, page, activeType).collectLatest { result ->
                 when (result) {
                     Resource.Loading -> Unit
                     is Resource.Success -> {
@@ -76,7 +91,10 @@ class SearchViewModel @Inject constructor(
                                 canLoadMore = merged.size < totalResults, error = null)
                         }
                     }
-                    is Resource.Error -> _state.update { it.copy(isLoading = false, isLoadingMore = false, error = result.message) }
+                    is Resource.Error -> {
+                        if (!reset) page -= 1
+                        _state.update { it.copy(isLoading = false, isLoadingMore = false, error = result.message) }
+                    }
                 }
             }
         }

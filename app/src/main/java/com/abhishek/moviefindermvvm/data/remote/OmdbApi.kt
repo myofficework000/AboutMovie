@@ -8,7 +8,7 @@ interface OmdbApi {
     @GET(".")
     suspend fun searchMovies(
         @Query("s") query: String,
-        @Query("type") type: String = "movie",
+        @Query("type") type: String,
         @Query("page") page: Int,
         @Query("apikey") apiKey: String,
     ): SearchResponse
